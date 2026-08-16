@@ -1,0 +1,45 @@
+# Nous-approved MCP catalog entry.
+# Presence in this directory = approval. Merged via PR review.
+manifest_version: 1
+
+name: kumo-video
+description: Design and generate short vertical AI TV shows with Kumo — series bible to screenplay, storyboard keyframes, clips, and published episodes.
+source: https://github.com/sera-plz/kumo
+
+# Kumo is an MCP App served from a Cloudflare Worker over Streamable HTTP with
+# native OAuth 2.1 (@cloudflare/workers-oauth-provider). Nothing to install
+# locally — Hermes's MCP client + mcp_oauth_manager handle discovery, PKCE,
+# token exchange, and refresh.
+#
+# Kumo also ships four inline MCP-Apps widgets (show library, storyboard, …).
+# Hosts without MCP Apps support still work: every UI-bearing tool returns
+# meaningful text, so Hermes gets the text path.
+transport:
+  type: http
+  url: https://mcp.kumo.video
+
+auth:
+  type: oauth
+  # No `provider:` — this is native MCP OAuth (case 1), not a third-party
+  # provider like Google. The MCP client triggers the browser flow on the
+  # first probe / first connect.
+
+# Tool selection at install time:
+# Kumo exposes ~27 tools spanning the whole pipeline (create_show,
+# generate_outline, generate_screenplay, generate_shot_list, regenerate_clip,
+# assemble_episode, publish_episode, credits/status queries, …). The pipeline
+# only makes sense as a whole, so we leave `default_enabled` unset — the
+# install-time checklist starts with everything pre-checked and users prune
+# what they don't want (e.g. publish_episode/unpublish_episode for a
+# generate-only setup).
+
+post_install: |
+  On first connection, Hermes will open a browser to authenticate with Kumo.
+  After auth, restart your Hermes session so the Kumo tools are loaded.
+
+  Generation tools (keyframes, clips, voice, episode assembly) spend Kumo
+  credits against your account. Use estimate_generation_cost and
+  get_credit_balance before kicking off large renders.
+
+  You can re-run the tool checklist any time with:
+    hermes mcp configure kumo-video

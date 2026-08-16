@@ -1,0 +1,70 @@
+# Nous-approved MCP catalog entry.
+# Presence in this directory = approval. Merged via PR review.
+manifest_version: 1
+
+name: jade-computer
+description: Provision and drive jade.computer agent workspaces on Fly Machines (Cloudflare Access fronted) from Hermes.
+source: https://github.com/sera-plz/jade.computer
+
+# The JadeComputer MCP server is a stdio Node server that ships inside the
+# jade.computer monorepo (tooling/mcp-server, package @kit/mcp-server). The
+# catalog clones the repo and builds that one package; the server resolves the
+# checkout as its project root.
+transport:
+  type: stdio
+  command: "node"
+  args:
+    - "${INSTALL_DIR}/tooling/mcp-server/build/index.js"
+
+install:
+  type: git
+  # Private repo — the clone rides on your local git credentials (gh auth,
+  # SSH-agent, or credential helper must already have access).
+  url: https://github.com/sera-plz/jade.computer.git
+  ref: main
+  # Bootstrap commands run inside the cloned directory after clone.
+  # Requires Node 20+ and pnpm on PATH.
+  bootstrap:
+    - "pnpm install --frozen-lockfile"
+    - "pnpm --filter @kit/mcp-server build"
+
+# Provisioning auth rides on the local `fly` CLI login and Cloudflare token
+# files read from disk (see post_install) — nothing for Hermes to prompt for
+# or store in ~/.hermes/.env.
+auth:
+  type: none
+
+# Tool selection at install time:
+# The server registers the provisioning surface plus a large JadeComputer
+# dev-kit surface (db, env, dev, migrations, emails, translations, checks, …)
+# that operates on the cloned checkout. Default to provisioning only —
+# `workspace_provision_fly` (create Fly app + volume + machine, LE cert via
+# DNS-01, Cloudflare DNS + Access app) and `exec` (run a command inside a
+# running workspace container). Users opt into the dev-kit tools per their
+# needs via the checklist.
+tools:
+  default_enabled:
+    - workspace_provision_fly
+    - exec
+
+post_install: |
+  Provisioning prerequisites (both default-enabled tools shell out to fly):
+
+    1. Install the Fly CLI and authenticate: `fly auth login`.
+    2. For workspace_provision_fly's Cloudflare steps, create a `.secrets/`
+       directory NEXT TO the install dir (~/.hermes/mcp-installs/.secrets/)
+       containing two token files: `cf-zone-dns-token` and
+       `cloudflare-account-token`.
+
+  workspace_provision_fly creates real Fly apps/volumes/machines and
+  Cloudflare DNS + Access records. It is idempotent on the Cloudflare side but
+  NOT on the Fly side — destroy the Fly app first to re-provision a slug.
+  `exec` runs a buffered shell command inside a live workspace container (no
+  streaming, not a pty).
+
+  The unchecked dev-kit tools (db, env, dev, migrations, translations, …)
+  operate on the cloned jade.computer checkout under ~/.hermes/mcp-installs/.
+  Re-run the checklist any time to opt in:
+    hermes mcp configure jade-computer
+
+  Start a new Hermes session to load the tools.

@@ -21,7 +21,9 @@ install:
   # Private repo — the clone rides on your local git credentials (gh auth,
   # SSH-agent, or credential helper must already have access).
   url: https://github.com/sera-plz/jade.computer.git
-  ref: main
+  # Pinned to jade.computer main as of 2026-08-16. Manifests never float HEAD;
+  # bump this SHA (and re-review) to ship a newer server.
+  ref: ff0c3abfadb86a51919aaf6e0288abbcfbbbe7ee
   # Bootstrap commands run inside the cloned directory after clone.
   # Requires Node 20+ and pnpm on PATH.
   bootstrap:
